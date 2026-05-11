@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const whichMock = vi.hoisted(() => vi.fn(async () => "/usr/local/bin/opencode"));
+const whichMock = vi.hoisted(() => vi.fn(async (): Promise<string | null> => "/usr/local/bin/opencode"));
 const cleanupMcpForProviderMock = vi.hoisted(() => vi.fn());
 const ensureMcpForProviderMock = vi.hoisted(() => vi.fn());
 const providerSupportsMcpMock = vi.hoisted(() => vi.fn());

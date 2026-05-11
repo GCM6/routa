@@ -896,7 +896,12 @@ describe("KanbanTab manual card creation", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Manual" }));
-    fireEvent.change(screen.getByPlaceholderText("Task title"), {
+    
+    const manualTabBtn = await screen.findByRole("button", { name: "Manual Task" });
+    fireEvent.click(manualTabBtn);
+
+    const titleInput = await screen.findByPlaceholderText("Task title");
+    fireEvent.change(titleInput, {
       target: { value: "create a js hello world" },
     });
 

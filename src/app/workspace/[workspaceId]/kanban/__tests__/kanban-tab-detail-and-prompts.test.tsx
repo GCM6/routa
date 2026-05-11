@@ -313,7 +313,7 @@ describe("KanbanCardDetail repository health", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
     expect(screen.getByText(/Current run failed on Auggie:/i)).toBeTruthy();
-    expect(screen.getByText(/403 Forbidden/i)).toBeTruthy();
+    expect(screen.getAllByText(/403 Forbidden/i).length).toBeGreaterThan(0);
   });
 
   it("loads JIT Context lazily from history-session retrieval", async () => {

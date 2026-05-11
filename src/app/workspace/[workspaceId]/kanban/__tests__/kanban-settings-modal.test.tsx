@@ -87,6 +87,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   }, 15_000);
@@ -188,6 +189,7 @@ describe("KanbanSettingsModal", () => {
           minConfidence: "medium",
         },
         undefined,
+        "en",
       );
     });
   });
@@ -250,6 +252,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         { token: "github_pat_test" },
+        "en",
       );
     });
   });
@@ -377,6 +380,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   });
@@ -429,6 +433,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
       const firstCall = onSave.mock.calls[0];
       expect(firstCall).toBeDefined();
@@ -493,6 +498,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   });
@@ -563,6 +569,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   });
@@ -604,6 +611,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   });
@@ -666,6 +674,7 @@ describe("KanbanSettingsModal", () => {
         },
         defaultHistoryMemoryPolicy,
         undefined,
+        "en",
       );
     });
   });
