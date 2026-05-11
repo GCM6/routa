@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, startTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AcpTaskAdaptiveHarnessOptions } from "@/client/acp-client";
 import { MarkdownViewer } from "@/client/components/markdown/markdown-viewer";
 import { desktopAwareFetch, toErrorMessage } from "@/client/utils/diagnostics";
@@ -1088,19 +1088,17 @@ export function JitContextPanel({
   );
 
   useEffect(() => {
-    startTransition(() => {
-      setExpanded(hasSavedAnalysis);
-      setLoading(false);
-      setLoaded(Boolean(persistedPack));
-      setError(null);
-      setPack(persistedPack);
-      setInjecting(false);
-      setInjectError(null);
-      setInjectSuccess(false);
-      setOpeningAnalysis(false);
-      setAnalysisError(null);
-      setAnalysisSuccess(false);
-    });
+    setExpanded(hasSavedAnalysis);
+    setLoading(false);
+    setLoaded(Boolean(persistedPack));
+    setError(null);
+    setPack(persistedPack);
+    setInjecting(false);
+    setInjectError(null);
+    setInjectSuccess(false);
+    setOpeningAnalysis(false);
+    setAnalysisError(null);
+    setAnalysisSuccess(false);
   }, [hasSavedAnalysis, harnessSignature, persistedPack, repoPath, workspaceId]);
 
   useEffect(() => {
