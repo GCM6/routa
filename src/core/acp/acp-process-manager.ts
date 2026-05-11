@@ -16,7 +16,7 @@ import {
 import {buildAcpHttpMcpServers, getDefaultRoutaMcpConfig} from "@/core/acp/mcp-config-generator";
 import type { McpServerProfile } from "@/core/mcp/mcp-server-profiles";
 import {OpencodeSdkAdapter, OpencodeSdkDirectAdapter, shouldUseOpencodeAdapter, getOpencodeServerUrl, isOpencodeServerConfigured, isOpencodeDirectApiConfigured} from "@/core/acp/opencode-sdk-adapter";
-import { which } from "@/core/acp/utils";
+import { which, needsShell } from "@/core/acp/utils";
 import {ClaudeCodeSdkAdapter, shouldUseClaudeCodeSdkAdapter} from "@/core/acp/claude-code-sdk-adapter";
 import {WorkspaceAgentAdapter, type WorkspaceAgentAdapterOptions} from "@/core/acp/workspace-agent/workspace-agent-adapter";
 import { DockerOpenCodeAdapter } from "@/core/acp/docker/docker-opencode-adapter";
@@ -307,21 +307,28 @@ export class AcpProcessManager {
             await this.cleanupSessionMcp(sessionId);
             if (
                 presetId === "opencode" &&
+                !shouldUseOpencodeAdapter() &&
                 error instanceof Error &&
                 (error.message.includes("process died during startup") ||
                  error.message.includes("process exited") ||
                  error.message.includes("Failed to spawn"))
             ) {
-                const commandHint = process.env.OPENCODE_BIN
-                    ? `OPENCODE_BIN="${process.env.OPENCODE_BIN}"`
-                    : "opencode";
-                throw new Error(
-                    `OpenCode ACP process failed to start (command: ${commandHint}). ` +
-                    `This may be due to: (1) the 'opencode acp' subcommand not being supported by your OpenCode version, ` +
-                    `(2) a missing or broken installation. Run '${commandHint} acp' directly to diagnose the issue. ` +
-                    `Original error: ${error.message}`,
-                    { cause: error },
-                );
+                try {
+                    logAcpDebug(`[AcpProcessManager] 'opencode acp' failed (${error.message}), attempting serve-mode fallback`);
+                    return await this.createOpencodeServeSession(sessionId, onNotification);
+                } catch (serveError) {
+                    const acpMessage = error.message;
+                    const serveMessage = serveError instanceof Error ? serveError.message : String(serveError);
+                    throw new Error(
+                        `OpenCode ACP process failed to start. ` +
+                        `Tried both 'opencode acp' and 'opencode serve' fallback.\n` +
+                        `  - 'opencode acp': ${acpMessage}\n` +
+                        `  - 'opencode serve': ${serveMessage}\n` +
+                        `This may be due to: (1) an older OpenCode version that does not support ACP mode, ` +
+                        `(2) a missing or broken installation. Try updating: \`npm update -g @opencode-ai/cli\``,
+                        { cause: serveError },
+                    );
+                }
             }
             throw error;
         }
@@ -489,6 +496,83 @@ export class AcpProcessManager {
         }
 
         throw new Error("OpenCode SDK not configured. Set OPENCODE_SERVER_URL or OPENCODE_API_KEY.");
+    }
+
+    /**
+     * Fallback: spawn `opencode serve` and connect via OpencodeSdkAdapter.
+     * Used when `opencode acp` fails to start (e.g. exit code=1).
+     * Returns the ACP session ID on success.
+     */
+    private async createOpencodeServeSession(
+        sessionId: string,
+        onNotification: NotificationHandler,
+    ): Promise<string> {
+        logAcpDebug(`[AcpProcessManager] Falling back to 'opencode serve' mode`);
+
+        const hostname = "127.0.0.1";
+        const { getServerBridge: getBridge } = await import("@/core/platform");
+        const bridge = getBridge();
+        const env: Record<string, string | undefined> = {
+            ...process.env,
+        };
+        delete env.OPENCODE_SERVER_PASSWORD;
+        delete env.OPENCODE_SERVER_URL;
+
+        const serveProcess = bridge.process.spawn("opencode", ["serve", "--port", "0", "--hostname", hostname], {
+            stdio: ["pipe", "pipe", "pipe"],
+            env,
+            shell: needsShell("opencode"),
+        });
+
+        const serverUrl = await new Promise<string>((resolve, reject) => {
+            const timeout = setTimeout(() => {
+                serveProcess.kill("SIGTERM");
+                reject(new Error("'opencode serve' did not start within 30 seconds"));
+            }, 30_000);
+
+            const stderrChunks: string[] = [];
+
+            const onStderr = (chunk: Buffer) => {
+                const text = chunk.toString("utf-8");
+                stderrChunks.push(text);
+                const match = text.match(/listening on (https?:\/\/[^\s]+)/);
+                if (match) {
+                    clearTimeout(timeout);
+                    serveProcess.stderr?.removeListener("data", onStderr);
+                    resolve(match[1]);
+                }
+            };
+
+            serveProcess.stderr?.on("data", onStderr);
+
+            serveProcess.on("exit", (code, signal) => {
+                clearTimeout(timeout);
+                const stderrText = stderrChunks.join("").trim();
+                const details = stderrText ? `. Stderr: ${stderrText}` : "";
+                reject(new Error(`'opencode serve' exited unexpectedly (code=${code}, signal=${signal})${details}`));
+            });
+
+            serveProcess.on("error", (err) => {
+                clearTimeout(timeout);
+                reject(new Error(`Failed to spawn 'opencode serve': ${err.message}`));
+            });
+        });
+
+        logAcpDebug(`[AcpProcessManager] 'opencode serve' started at ${serverUrl}`);
+
+        const adapter = new OpencodeSdkAdapter(serverUrl, onNotification);
+        await adapter.connect();
+        const acpSessionId = await adapter.createSession(`Routa Session ${sessionId}`);
+
+        this.opencodeAdapters.set(sessionId, {
+            adapter,
+            acpSessionId,
+            presetId: "opencode-sdk",
+            createdAt: new Date(),
+        });
+
+        logAcpDebug(`[AcpProcessManager] OpenCode serve session created: ${acpSessionId}`);
+        return acpSessionId;
     }
 
     /**
