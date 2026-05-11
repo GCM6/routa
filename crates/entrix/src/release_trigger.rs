@@ -138,8 +138,8 @@ pub fn evaluate_release_triggers(
 
     for rule in rules {
         match rule.rule_type.as_str() {
-            "manifest_missing" => {
-                if artifacts.is_empty() {
+            "manifest_missing"
+                if artifacts.is_empty() => {
                     triggers.push(TriggerMatch {
                         name: rule.name.clone(),
                         severity: rule.severity.clone(),
@@ -147,7 +147,6 @@ pub fn evaluate_release_triggers(
                         reasons: vec!["release manifest contained no artifacts".to_string()],
                     });
                 }
-            }
             "unexpected_file" => {
                 let mut reasons = Vec::new();
                 for artifact in artifacts {

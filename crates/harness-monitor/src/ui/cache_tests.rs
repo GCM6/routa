@@ -137,8 +137,7 @@ review_triggers:
     .expect("write review triggers");
 
     let cache = AppCache::new(&dir.path().to_string_lossy());
-    let files = vec![
-        FileView {
+    let files = [FileView {
             rel_path: "src/a.rs".to_string(),
             dirty: true,
             state_code: "modify".to_string(),
@@ -163,8 +162,7 @@ review_triggers:
             conflicted: false,
             touched_by: BTreeSet::new(),
             recent_events: Vec::new(),
-        },
-    ];
+        }];
     let refs = files.iter().collect::<Vec<_>>();
 
     let hints = cache.repo_review_hints(&refs);

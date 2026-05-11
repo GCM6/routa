@@ -497,13 +497,12 @@ fn parse_codex_jsonl_backfill(
                         .filter(|value| !value.is_empty())
                         .map(str::to_string);
                 }
-                Some("task_complete") => {
+                Some("task_complete")
                     if entry.pointer("/payload/turn_id").and_then(Value::as_str)
                         == current_turn.turn_id.as_deref()
-                    {
+                    => {
                         current_turn.completed = true;
                     }
-                }
                 _ => {}
             },
             Some("response_item")
