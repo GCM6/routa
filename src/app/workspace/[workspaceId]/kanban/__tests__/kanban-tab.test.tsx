@@ -990,6 +990,7 @@ describe("KanbanTab manual run provider selection", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1112,6 +1113,7 @@ describe("KanbanTab manual run provider selection", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1217,6 +1219,7 @@ describe("KanbanTab manual run provider selection", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1953,6 +1956,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -2253,6 +2257,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -2371,6 +2376,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -2447,6 +2453,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -2545,6 +2552,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const firstTask: TaskInfo = {
@@ -2696,6 +2704,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -2804,6 +2813,7 @@ describe.skip("KanbanTab card detail manual runs", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -2902,6 +2912,7 @@ describe("KanbanTab JIT Context session hydration", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(

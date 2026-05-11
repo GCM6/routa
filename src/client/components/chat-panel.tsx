@@ -468,7 +468,7 @@ export function ChatPanel({
     <div className="flex flex-col h-full bg-white dark:bg-[#0f1117]">
       {/* Session info bar with view toggle */}
       {activeSessionId && (
-        <div className="px-5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="shrink-0 px-5 py-2 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex min-w-0 items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
             <span
@@ -515,7 +515,7 @@ export function ChatPanel({
       )}
 
       {error && (
-        <div className="flex items-start justify-between gap-3 border-b border-red-100 bg-red-50 px-5 py-2 text-xs text-red-600 dark:border-red-900/20 dark:bg-red-900/10 dark:text-red-400">
+        <div className="shrink-0 flex items-start justify-between gap-3 border-b border-red-100 bg-red-50 px-5 py-2 text-xs text-red-600 dark:border-red-900/20 dark:bg-red-900/10 dark:text-red-400">
           <div className="min-w-0 flex-1">{error}</div>
           {activeSessionId && onResumeActiveSession && (
             <button
@@ -533,7 +533,7 @@ export function ChatPanel({
 
       {/* Authentication Required Banner */}
       {authError && (
-        <div className="px-5 py-3 bg-amber-50 dark:bg-amber-900/10 border-b border-amber-100 dark:border-amber-900/20">
+        <div className="shrink-0 px-5 py-3 bg-amber-50 dark:bg-amber-900/10 border-b border-amber-100 dark:border-amber-900/20">
           <div className="flex items-start gap-3">
             <div className="shrink-0 mt-0.5">
               <TriangleAlert className="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}/>
@@ -675,7 +675,7 @@ export function ChatPanel({
           </div>
 
           {/* Input */}
-          <div className="border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0f1117]">
+          <div className="shrink-0 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-[#0f1117]">
             <div className="max-w-3xl mx-auto px-5 py-3 space-y-2">
               {/* Interactive request sticky cards — displayed above input until user submits */}
               {(pendingAskUserQuestions.length > 0 || pendingPermissionRequests.length > 0) && (

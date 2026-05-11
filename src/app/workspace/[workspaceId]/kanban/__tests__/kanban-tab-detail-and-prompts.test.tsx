@@ -1922,6 +1922,7 @@ describe("KanbanTab agent prompt flow", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     const onAgentPrompt = vi.fn().mockResolvedValue("session-123");
