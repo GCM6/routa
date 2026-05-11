@@ -16,6 +16,7 @@ import {
 import {buildAcpHttpMcpServers, getDefaultRoutaMcpConfig} from "@/core/acp/mcp-config-generator";
 import type { McpServerProfile } from "@/core/mcp/mcp-server-profiles";
 import {OpencodeSdkAdapter, OpencodeSdkDirectAdapter, shouldUseOpencodeAdapter, getOpencodeServerUrl, isOpencodeServerConfigured, isOpencodeDirectApiConfigured} from "@/core/acp/opencode-sdk-adapter";
+import { which } from "@/core/acp/utils";
 import {ClaudeCodeSdkAdapter, shouldUseClaudeCodeSdkAdapter} from "@/core/acp/claude-code-sdk-adapter";
 import {WorkspaceAgentAdapter, type WorkspaceAgentAdapterOptions} from "@/core/acp/workspace-agent/workspace-agent-adapter";
 import { DockerOpenCodeAdapter } from "@/core/acp/docker/docker-opencode-adapter";
@@ -240,6 +241,18 @@ export class AcpProcessManager {
             return this.createOpencodeSdkSession(sessionId, onNotification);
         }
 
+        // Pre-check opencode CLI availability before spawning the process
+        if (presetId === "opencode") {
+            const opencodePath = await which("opencode");
+            if (!opencodePath) {
+                const envBin = process.env.OPENCODE_BIN;
+                const hint = envBin
+                    ? `OpenCode CLI not found at OPENCODE_BIN path: "${envBin}". Please verify the path or install opencode CLI via \`npm install -g @opencode-ai/cli\``
+                    : "OpenCode CLI not found. Please install opencode CLI via `npm install -g @opencode-ai/cli`";
+                throw new Error(hint);
+            }
+        }
+
         try {
             const mcpSetup = await this.prepareMcpForSession(
                 sessionId,
@@ -292,6 +305,24 @@ export class AcpProcessManager {
             return acpSessionId;
         } catch (error) {
             await this.cleanupSessionMcp(sessionId);
+            if (
+                presetId === "opencode" &&
+                error instanceof Error &&
+                (error.message.includes("process died during startup") ||
+                 error.message.includes("process exited") ||
+                 error.message.includes("Failed to spawn"))
+            ) {
+                const commandHint = process.env.OPENCODE_BIN
+                    ? `OPENCODE_BIN="${process.env.OPENCODE_BIN}"`
+                    : "opencode";
+                throw new Error(
+                    `OpenCode ACP process failed to start (command: ${commandHint}). ` +
+                    `This may be due to: (1) the 'opencode acp' subcommand not being supported by your OpenCode version, ` +
+                    `(2) a missing or broken installation. Run '${commandHint} acp' directly to diagnose the issue. ` +
+                    `Original error: ${error.message}`,
+                    { cause: error },
+                );
+            }
             throw error;
         }
     }

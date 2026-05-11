@@ -231,6 +231,7 @@
     "@easyops-cn/docusaurus-search-local": "^0.55.1",
     "@eslint/eslintrc": "^3.3.4",
     "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.2.6",
     "@playwright/test": "^1.58.2",
     "@storybook/addon-a11y": "^10.3.4",
     "@storybook/addon-docs": "^10.3.3",
@@ -260,6 +261,8 @@
     "drizzle-kit": "^0.31.9",
     "eslint": "^9.39.3",
     "eslint-config-next": "16.2.1",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
     "jsdom": "^28.1.0",
     "patch-package": "^8.0.1",
@@ -270,6 +273,8 @@
     "tailwindcss": "^4.2.1",
     "tsx": "^4.21.0",
     "typescript": "5.9.3",
+    "typescript-eslint": "^8.59.2",
     "vitest": "^4.1.2"
-  }
+  },
+  "packageManager": "pnpm@10.33.4+sha512.1c67b3b359b2d408119ba1ed289f34b8fc3c6873412bec6fd264fbdc82489e510fcbecb9ce9d22dae7f3b76269d8441046014bdca53b9979cd7a561ad631b800"
 }
