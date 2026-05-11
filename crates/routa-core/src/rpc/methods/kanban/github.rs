@@ -756,6 +756,7 @@ fn set_optional_i64(target: &mut Option<i64>, next: Option<i64>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::await_holding_lock)]
     use super::*;
     use crate::db::Database;
     use crate::models::codebase::{Codebase, CodebaseSourceType};
