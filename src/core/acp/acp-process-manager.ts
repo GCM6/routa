@@ -17,6 +17,7 @@ import {buildAcpHttpMcpServers, getDefaultRoutaMcpConfig} from "@/core/acp/mcp-c
 import type { McpServerProfile } from "@/core/mcp/mcp-server-profiles";
 import {OpencodeSdkAdapter, OpencodeSdkDirectAdapter, shouldUseOpencodeAdapter, getOpencodeServerUrl, isOpencodeServerConfigured, isOpencodeDirectApiConfigured} from "@/core/acp/opencode-sdk-adapter";
 import {getOpencodeServeManager} from "@/core/acp/opencode-serve-manager";
+import { which } from "@/core/acp/utils";
 import {ClaudeCodeSdkAdapter, shouldUseClaudeCodeSdkAdapter} from "@/core/acp/claude-code-sdk-adapter";
 import {WorkspaceAgentAdapter, type WorkspaceAgentAdapterOptions} from "@/core/acp/workspace-agent/workspace-agent-adapter";
 import { DockerOpenCodeAdapter } from "@/core/acp/docker/docker-opencode-adapter";
@@ -260,6 +261,18 @@ export class AcpProcessManager {
             return this.createOpencodeSdkSession(sessionId, onNotification);
         }
 
+        // Pre-check opencode CLI availability before spawning the process
+        if (presetId === "opencode") {
+            const opencodePath = await which("opencode");
+            if (!opencodePath) {
+                const envBin = process.env.OPENCODE_BIN;
+                const hint = envBin
+                    ? `OpenCode CLI not found at OPENCODE_BIN path: "${envBin}". Please verify the path or install opencode CLI via \`npm install -g @opencode-ai/cli\``
+                    : "OpenCode CLI not found. Please install opencode CLI via `npm install -g @opencode-ai/cli`";
+                throw new Error(hint);
+            }
+        }
+
         try {
             const mcpSetup = await this.prepareMcpForSession(
                 sessionId,
@@ -333,6 +346,31 @@ export class AcpProcessManager {
             }
         } catch (error) {
             await this.cleanupSessionMcp(sessionId);
+            if (
+                presetId === "opencode" &&
+                !shouldUseOpencodeAdapter() &&
+                error instanceof Error &&
+                (error.message.includes("process died during startup") ||
+                 error.message.includes("process exited") ||
+                 error.message.includes("Failed to spawn"))
+            ) {
+                try {
+                    logAcpDebug(`[AcpProcessManager] 'opencode acp' failed (${error.message}), attempting serve-mode fallback`);
+                    return await this.createOpencodeServeSession(sessionId, cwd, onNotification);
+                } catch (serveError) {
+                    const acpMessage = error.message;
+                    const serveMessage = serveError instanceof Error ? serveError.message : String(serveError);
+                    throw new Error(
+                        `OpenCode ACP process failed to start. ` +
+                        `Tried both 'opencode acp' and 'opencode serve' fallback.\n` +
+                        `  - 'opencode acp': ${acpMessage}\n` +
+                        `  - 'opencode serve': ${serveMessage}\n` +
+                        `This may be due to: (1) an older OpenCode version that does not support ACP mode, ` +
+                        `(2) a missing or broken installation. Try updating: \`npm update -g @opencode-ai/cli\``,
+                        { cause: serveError },
+                    );
+                }
+            }
             throw error;
         }
     }

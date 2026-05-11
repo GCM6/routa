@@ -190,14 +190,19 @@ export class AcpProcess {
         });
 
         this.process.on("exit", (code, signal) => {
+            const stderrSnippet = this.lastStderrErrorMessage
+                ? ` Last stderr: ${this.lastStderrErrorMessage}`
+                : "";
             console.log(
-                `[AcpProcess:${displayName}] Process exited: code=${code}, signal=${signal}`
+                `[AcpProcess:${displayName}] Process exited: code=${code}, signal=${signal}${stderrSnippet}`
             );
             this._alive = false;
             // Reject all pending requests
             for (const [id, pending] of this.pendingRequests) {
                 clearTimeout(pending.timeout);
-                pending.reject(new Error(`${displayName} process exited (code=${code})`));
+                pending.reject(
+                    new Error(`${displayName} process exited (code=${code})${stderrSnippet}`)
+                );
                 this.pendingRequests.delete(id);
             }
         });
@@ -228,7 +233,14 @@ export class AcpProcess {
         await new Promise((resolve) => setTimeout(resolve, 500));
 
         if (!this.alive) {
-            throw new Error(`${displayName} process died during startup`);
+            const stderrSnippet = this.lastStderrErrorMessage
+                ? ` Last stderr: ${this.lastStderrErrorMessage}`
+                : "";
+            const commandLine = `${command} ${finalArgs.join(" ")}`;
+            throw new Error(
+                `${displayName} process died during startup. ` +
+                `Command: ${commandLine}${stderrSnippet}`
+            );
         }
 
         console.log(

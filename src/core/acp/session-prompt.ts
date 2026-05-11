@@ -550,9 +550,23 @@ async function ensurePromptSessionExists(args: {
     return null;
   } catch (err) {
     console.error("[ACP Route] Failed to auto-create session:", err);
+    const rawMessage = err instanceof Error ? err.message : "Unknown error";
+    let userMessage: string;
+    if (rawMessage.includes("CLI not found") || rawMessage.includes("Please install opencode CLI")) {
+      userMessage = rawMessage;
+    } else if (rawMessage.includes("OpenCode ACP process failed to start")) {
+      userMessage = `Failed to auto-create session: ${rawMessage}. ` +
+        `Check that 'opencode acp' works by running it directly, and ensure opencode CLI v1.14+ is installed.`;
+    } else if (rawMessage.includes("process died during startup") || rawMessage.includes("process exited")) {
+      userMessage = `Failed to auto-create session: The opencode ACP process exited unexpectedly. ` +
+        `This can happen if the 'opencode acp' subcommand is not supported by your OpenCode version. ` +
+        `Try running 'opencode acp' directly in your terminal to diagnose the issue.`;
+    } else {
+      userMessage = `Failed to auto-create session: ${rawMessage}`;
+    }
     return jsonrpcResponse(id ?? null, null, {
       code: -32000,
-      message: `Failed to auto-create session: ${err instanceof Error ? err.message : "Unknown error"}`,
+      message: userMessage,
     });
   }
 }

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ensureMcpForProviderMock = vi.hoisted(() => vi.fn());
+const whichMock = vi.hoisted(() => vi.fn(async () => "/usr/local/bin/opencode"));
 const cleanupMcpForProviderMock = vi.hoisted(() => vi.fn());
+const ensureMcpForProviderMock = vi.hoisted(() => vi.fn());
 const providerSupportsMcpMock = vi.hoisted(() => vi.fn());
 const shouldUseOpencodeAdapterMock = vi.hoisted(() => vi.fn());
 const getOpencodeServerUrlMock = vi.hoisted(() => vi.fn());
@@ -35,6 +36,10 @@ const opencodeInstances: Array<Record<string, unknown>> = [];
 const directInstances: Array<Record<string, unknown>> = [];
 const claudeSdkInstances: Array<Record<string, unknown>> = [];
 const workspaceInstances: Array<Record<string, unknown>> = [];
+
+vi.mock("@/core/acp/utils", () => ({
+  which: whichMock,
+}));
 
 vi.mock("@/core/acp/process-config", () => ({
   buildConfigFromPreset: buildConfigFromPresetMock,
@@ -583,5 +588,56 @@ describe("AcpProcessManager", () => {
 
     expect(manager.respondToUserInput("session-1", "tool-1", { approved: true })).toBe(true);
     expect(manager.respondToUserInput("missing", "tool-1", { approved: true })).toBe(false);
+  });
+
+  it("throws a clear error when opencode CLI is not found during pre-check", async () => {
+    whichMock.mockResolvedValueOnce(null);
+    const manager = new AcpProcessManager();
+
+    await expect(manager.createSession("session-no-cli", "/repo", vi.fn(), "opencode"))
+      .rejects
+      .toThrow("OpenCode CLI not found. Please install opencode CLI via `npm install -g @opencode-ai/cli`");
+  });
+
+  it("pre-check passes when opencode CLI is found in PATH", async () => {
+    whichMock.mockResolvedValueOnce("/usr/local/bin/opencode");
+    const manager = new AcpProcessManager();
+
+    const acpSessionId = await manager.createSession(
+      "session-cli-ok",
+      "/repo",
+      vi.fn(),
+      "opencode",
+    );
+
+    expect(acpSessionId).toBe("acp-session-1");
+    expect(whichMock).toHaveBeenCalledWith("opencode");
+  });
+
+  it("pre-check respects OPENCODE_BIN env var when CLI not found", async () => {
+    const origBin = process.env.OPENCODE_BIN;
+    process.env.OPENCODE_BIN = "/custom/path/opencode";
+    whichMock.mockResolvedValueOnce(null);
+    const manager = new AcpProcessManager();
+
+    await expect(manager.createSession("session-custom-bin", "/repo", vi.fn(), "opencode"))
+      .rejects
+      .toThrow("OPENCODE_BIN");
+
+    process.env.OPENCODE_BIN = origBin;
+  });
+
+  it("pre-check is skipped for non-opencode presets", async () => {
+    const manager = new AcpProcessManager();
+
+    const acpSessionId = await manager.createSession(
+      "session-codex",
+      "/repo",
+      vi.fn(),
+      "codex",
+    );
+
+    expect(acpSessionId).toBe("acp-session-1");
+    expect(whichMock).not.toHaveBeenCalled();
   });
 });
