@@ -1216,6 +1216,7 @@ export const zhExtended: ExtendedTranslationDictionarySections = {
   },
 
   kanbanCreate: {
+    createBacklogTask: "创建 Backlog 任务",
     manualTask: "手动创建任务",
     taskTitle: "任务标题",
     description: "描述",

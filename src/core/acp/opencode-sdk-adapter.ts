@@ -285,6 +285,9 @@ export class OpencodeSdkAdapter {
     text: string,
     acpSessionId?: string,
     skillContent?: string,
+    workspaceId?: string,
+    /** Per-prompt model override in "providerID/modelID" format (e.g. "anthropic/claude-sonnet-4-5") */
+    model?: string,
   ): AsyncGenerator<string, void, unknown> {
     if (!this._alive || !this.client || !this.opencodeSessionId) {
       throw new Error("No active session");
@@ -295,9 +298,16 @@ export class OpencodeSdkAdapter {
     const sessionId = acpSessionId ?? this.sessionId!;
     const opcSessionId = this.opencodeSessionId;
 
+    // Resolve effective model: prefer per-call override, then env config
+    let effectiveModel = config.model;
+    if (model && model.includes("/")) {
+      const [providerID, ...rest] = model.split("/");
+      effectiveModel = { providerID, modelID: rest.join("/") };
+    }
+
     console.log(
       `[OpencodeSdkAdapter] promptStream: serverUrl=${this.serverUrl}, ` +
-      `opcSession=${opcSessionId}, model=${config.model ? `${config.model.providerID}/${config.model.modelID}` : "default"}`
+      `opcSession=${opcSessionId}, model=${effectiveModel ? `${effectiveModel.providerID}/${effectiveModel.modelID}` : "default"}`
     );
 
     let inputTokens = 0;
@@ -321,8 +331,8 @@ export class OpencodeSdkAdapter {
         sessionID: opcSessionId,
         parts: [{ type: "text" as const, text }],
       };
-      if (config.model) {
-        promptBody.model = config.model;
+      if (effectiveModel) {
+        promptBody.model = effectiveModel;
       }
       if (skillContent) {
         promptBody.system = skillContent;

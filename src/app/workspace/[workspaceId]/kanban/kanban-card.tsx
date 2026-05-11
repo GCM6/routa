@@ -258,11 +258,21 @@ function KanbanCardSurface({
     (task.codebaseIds && task.codebaseIds.length > 0 ? task.codebaseIds.length : allCodebaseIds.length) - visibleCodebaseIds.length,
     0,
   );
-  const syncLabelKey = getSyncLabel(sessionStatus, queuePosition, Boolean(task.lastSyncError), task.githubSyncedAt);
+  // 当最新 laneSession 正在运行时，不把历史 lastSyncError 计入同步状态
+  const latestLaneSess = task.laneSessions && task.laneSessions.length > 0
+    ? task.laneSessions[task.laneSessions.length - 1]
+    : undefined;
+  const isActivelyRunning = latestLaneSess?.status === "running";
+  const effectiveSyncError = isActivelyRunning ? false : Boolean(task.lastSyncError);
+  const syncLabelKey = getSyncLabel(sessionStatus, queuePosition, effectiveSyncError, task.githubSyncedAt);
   const resolvedSyncLabel = syncLabelKey === "queued"
     ? `${t.kanban.queued} #${queuePosition}`
     : (t.kanban as Record<string, string>)[syncLabelKey] ?? syncLabelKey;
-  const syncTone = getSyncTone(sessionStatus, queuePosition, Boolean(task.lastSyncError), task.githubSyncedAt);
+  const syncTone = getSyncTone(sessionStatus, queuePosition, effectiveSyncError, task.githubSyncedAt);
+  // 当存在同步错误时，用截断的错误文本作为 tooltip，以便用户悬停即可看到出错原因
+  const syncBadgeTitle = !isActivelyRunning && task.lastSyncError
+    ? task.lastSyncError
+    : undefined;
   const objectiveText = buildCardSummary(task, task.objective?.trim() || t.kanban.noObjective);
   const transitionArtifacts = resolveKanbanTransitionArtifacts(boardColumns, task.columnId);
   const missingNextArtifacts = transitionArtifacts.nextRequiredArtifacts.filter(
@@ -370,7 +380,10 @@ function KanbanCardSurface({
             <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] ${sessionTone}`}>
               {resolvedStatusLabel}
             </span>
-            <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-medium ${syncTone}`}>
+            <span
+              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-medium ${syncTone}`}
+              title={syncBadgeTitle}
+            >
               {resolvedSyncLabel}
             </span>
           </div>

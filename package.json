@@ -186,6 +186,7 @@
     "glob": "^13.0.6",
     "gray-matter": "^4.0.3",
     "hast-util-to-html": "^9.0.5",
+    "hast-util-to-jsx-runtime": "^2.3.6",
     "highlight.js": "^11.11.1",
     "js-yaml": "^4.1.0",
     "lowlight": "^3.3.0",
@@ -271,5 +272,6 @@
     "tsx": "^4.21.0",
     "typescript": "5.9.3",
     "vitest": "^4.1.2"
-  }
+  },
+  "packageManager": "pnpm@10.33.0+sha512.10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319"
 }

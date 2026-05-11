@@ -500,6 +500,9 @@ async function ensurePromptSessionExists(args: {
 
     const now = new Date();
     const executionBinding = buildExecutionBinding("embedded");
+    // Compute effective model: prefer the recovered/stored session model so that
+    // the session record carries the correct model for subsequent promptStream calls.
+    const effectiveModel = recoveredSession?.model ?? storedSession?.model;
     store.upsertSession({
       sessionId,
       cwd,
@@ -512,6 +515,7 @@ async function ensurePromptSessionExists(args: {
       allowedNativeTools,
       specialistId,
       specialistSystemPrompt,
+      model: effectiveModel,
       createdAt: now.toISOString(),
       ...executionBinding,
     });
@@ -523,6 +527,7 @@ async function ensurePromptSessionExists(args: {
       routaAgentId: acpSessionId,
       provider,
       role,
+      model: effectiveModel,
       specialistId: specialistId ?? undefined,
       ...executionBinding,
     });
@@ -747,7 +752,7 @@ export async function handleSessionPrompt({
       store,
       run: async (controller, encoder) => {
         try {
-          for await (const event of opcAdapter.promptStream(promptText, sessionId, skillContent, sessionRecord?.workspaceId ?? undefined)) {
+          for await (const event of opcAdapter.promptStream(promptText, sessionId, skillContent, sessionRecord?.workspaceId ?? undefined, sessionRecord?.model ?? undefined)) {
             controller.enqueue(encoder.encode(event));
           }
           store.flushAgentBuffer(sessionId);

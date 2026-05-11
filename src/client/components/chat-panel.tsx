@@ -363,7 +363,14 @@ export function ChatPanel({
     }
 
     // Ensure we have a session — pass cwd and provider
-    const sid = context.sessionId ?? activeSessionId ?? (await onEnsureSession(cwd, context.provider, context.mode, context.model));
+    // When the user explicitly selects a non-default model, bypass the active
+    // session and create a new one with the selected model. This is necessary
+    // because OpenCode (and most ACP providers) fix the model at session-creation
+    // time — there is no per-turn model override.
+    const needsNewSessionForModel = !!context.model && !!activeSessionId;
+    const sid = context.sessionId
+      ?? (needsNewSessionForModel ? null : activeSessionId)
+      ?? (await onEnsureSession(cwd, context.provider, context.mode, context.model));
     if (!sid) return;
     if (acp.sessionId !== sid) {
       await onSelectSession(sid);

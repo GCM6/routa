@@ -688,8 +688,10 @@ export function SessionPageClient() {
 
   const ensureSessionForChat = useCallback(async (cwd?: string, provider?: string, modeId?: string, model?: string): Promise<string | null> => {
     await ensureConnected();
-    // Always use the current session from URL
-    if (sessionId) return sessionId;
+    // When a specific model is requested, we must create a new session because
+    // ACP providers (OpenCode, Claude Code, etc.) fix the model at session-creation
+    // time. Reusing the current session would ignore the model selection.
+    if (sessionId && !model) return sessionId;
 
     // Fallback: create a new session
     const selectedSpec = selectedSpecialistId
@@ -711,6 +713,7 @@ export function SessionPageClient() {
     }
     return null;
   }, [acp, sessionId, ensureConnected, selectedAgent, selectedSpecialistId, workspaceId, router, resolveAgentConfig, repoSelection?.branch, specialists]);
+
 
   const handleAgentChange = useCallback((value: string) => {
     // Check if selecting a custom specialist (prefixed with "specialist:")

@@ -134,6 +134,7 @@ describe("ChatPanel session targeting", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -197,6 +198,7 @@ describe("ChatPanel session targeting", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(
@@ -266,6 +268,7 @@ describe("ChatPanel session targeting", () => {
       clearAuthError: vi.fn(),
       clearDockerConfigError: vi.fn(),
       listProviderModels: vi.fn(),
+      onUpdate: vi.fn(),
     } satisfies Partial<UseAcpState & UseAcpActions> as UseAcpState & UseAcpActions;
 
     render(

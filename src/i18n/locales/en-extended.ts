@@ -1216,6 +1216,7 @@ export const enExtended: ExtendedTranslationDictionarySections = {
   },
 
   kanbanCreate: {
+    createBacklogTask: "Create Backlog Task",
     manualTask: "Manual Task",
     taskTitle: "Task title",
     description: "Description",

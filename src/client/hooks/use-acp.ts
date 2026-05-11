@@ -249,6 +249,8 @@ export interface UseAcpActions {
   writeTerminal: (terminalId: string, data: string) => Promise<void>;
   /** Resize a terminal in the current session */
   resizeTerminal: (terminalId: string, cols: number, rows: number) => Promise<void>;
+  /** Add a direct listener for ACP session updates */
+  onUpdate: (handler: (update: AcpSessionNotification) => void) => () => void;
 }
 
 export function useAcp(baseUrl: string = ""): UseAcpState & UseAcpActions {
@@ -776,6 +778,15 @@ export function useAcp(baseUrl: string = ""): UseAcpState & UseAcpActions {
     }
   }, []);
 
+  const onUpdate = useCallback((handler: (update: AcpSessionNotification) => void) => {
+    const client = clientRef.current;
+    if (!client) {
+      // If client not ready, we can't attach yet, return noop
+      return () => {};
+    }
+    return client.onUpdate(handler);
+  }, []);
+
   const disconnect = useCallback(() => {
     clientRef.current?.disconnect();
     clientRef.current = null;
@@ -837,5 +848,6 @@ export function useAcp(baseUrl: string = ""): UseAcpState & UseAcpActions {
     listProviderModels,
     writeTerminal,
     resizeTerminal,
+    onUpdate,
   };
 }

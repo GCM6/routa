@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import type { CodebaseData } from "@/client/hooks/use-workspaces";
 import { useTranslation } from "@/i18n";
+import { Sparkles, Loader2 } from "lucide-react";
 
 export type TaskDraft = {
   title: string;
@@ -35,6 +36,9 @@ interface KanbanCreateModalProps {
   githubAvailable: boolean;
   codebases: CodebaseData[];
   allCodebaseIds: string[];
+  onQuickCreateWithAgent?: () => void;
+  agentPanelContent?: React.ReactNode;
+  onGenerateTestCases?: (objective: string, onChunk: (text: string) => void) => Promise<void>;
 }
 
 function TipTapObjectiveEditor({
@@ -124,21 +128,90 @@ export function KanbanCreateModal({
   githubAvailable,
   codebases,
   allCodebaseIds: _allCodebaseIds,
+  onQuickCreateWithAgent,
+  agentPanelContent,
+  onGenerateTestCases,
 }: KanbanCreateModalProps) {
   const { t } = useTranslation();
-  const canCreate = Boolean(draft.title.trim()) && Boolean(draft.objectiveHtml.replace(/<[^>]*>/g, "").trim());
+  const rawObjective = draft.objectiveHtml.replace(/<[^>]*>/g, "").trim();
+  const canCreate = Boolean(draft.title.trim()) && Boolean(rawObjective);
+  const [activeTab, setActiveTab] = useState<"ai" | "manual">("ai");
+  const [isGeneratingTestCases, setIsGeneratingTestCases] = useState(false);
+
+  const handleGenerateTestCases = async () => {
+    if (!onGenerateTestCases || !rawObjective || isGeneratingTestCases) return;
+    
+    setIsGeneratingTestCases(true);
+    setDraft(d => ({ ...d, testCases: "" }));
+    
+    try {
+      await onGenerateTestCases(rawObjective, (chunk: string) => {
+        setDraft(d => ({ ...d, testCases: d.testCases + chunk }));
+      });
+    } finally {
+      setIsGeneratingTestCases(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
       <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-[#1c1f2e] dark:bg-[#12141c]">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{t.kanbanCreate.manualTask}</h3>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+            {t.kanbanCreate.createBacklogTask ?? "创建 Backlog 任务"}
+          </h3>
           <button onClick={onClose} className="text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
             {t.common.close}
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="mb-6 flex gap-4 border-b border-slate-200 dark:border-slate-800">
+          <button
+            onClick={() => setActiveTab("ai")}
+            className={`pb-2 text-sm font-medium transition-colors ${
+              activeTab === "ai"
+                ? "border-b-2 border-amber-500 text-amber-600 dark:text-amber-400"
+                : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+            }`}
+          >
+            AI快速生成
+          </button>
+          <button
+            onClick={() => setActiveTab("manual")}
+            className={`pb-2 text-sm font-medium transition-colors ${
+              activeTab === "manual"
+                ? "border-b-2 border-amber-500 text-amber-600 dark:text-amber-400"
+                : "border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
+            }`}
+          >
+            {t.kanbanCreate.manualTask ?? "手动创建"}
+          </button>
+        </div>
+
+        {activeTab === "ai" ? (
+          <div className="flex h-[500px] flex-col overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+            {agentPanelContent ? (
+              agentPanelContent
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center">
+                <div className="mb-2 text-base font-medium text-slate-700 dark:text-slate-300">
+                  使用 AI 代理助手
+                </div>
+                <div className="mb-6 max-w-sm text-center text-sm text-slate-500 dark:text-slate-400">
+                  启动看板任务代理，通过自然语言对话快速生成详细的任务描述、设定技术方案和测试用例。
+                </div>
+                <button
+                  onClick={onQuickCreateWithAgent}
+                  className="inline-flex h-10 items-center justify-center rounded-lg bg-amber-500 px-6 font-medium text-white shadow-sm transition-colors hover:bg-amber-600"
+                >
+                  启动 AI 快速生成
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-3">
           <input
             value={draft.title}
             onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
@@ -155,7 +228,23 @@ export function KanbanCreateModal({
           </div>
 
           <div>
-            <div className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{t.kanbanCreate.testCases}</div>
+            <div className="mb-1 flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span>{t.kanbanCreate.testCases}</span>
+              <button
+                type="button"
+                disabled={!rawObjective || isGeneratingTestCases}
+                onClick={handleGenerateTestCases}
+                className="group flex items-center gap-1 rounded px-1.5 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-amber-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-slate-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-amber-400"
+                title={rawObjective ? "AI 根据描述生成测试用例" : "请先输入任务描述"}
+              >
+                {isGeneratingTestCases ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5 group-hover:fill-amber-500/20" />
+                )}
+                <span>AI 生成</span>
+              </button>
+            </div>
             <textarea
               value={draft.testCases}
               onChange={(e) => setDraft((d) => ({ ...d, testCases: e.target.value }))}
@@ -242,23 +331,25 @@ export function KanbanCreateModal({
               )}
             </div>
           )}
-        </div>
+            </div>
 
-        <div className="mt-5 flex justify-end gap-2">
-          <button
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300"
-          >
-            {t.common.cancel}
-          </button>
-          <button
-            onClick={onCreate}
-            disabled={!canCreate}
-            className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
-          >
-            {t.kanbanCreate.create}
-          </button>
-        </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={onClose}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                onClick={onCreate}
+                disabled={!canCreate}
+                className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+              >
+                {t.kanbanCreate.create}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

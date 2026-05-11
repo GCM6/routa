@@ -251,7 +251,7 @@ async function startKanbanTaskSession(
     branch: worktreeBranch,
     task: taskForSession,
     step: sessionStep,
-    specialistLocale: sessionStep?.specialistLocale ?? effectiveAutomation.step?.specialistLocale,
+    specialistLocale: sessionStep?.specialistLocale ?? effectiveAutomation.step?.specialistLocale ?? board?.agentPromptLocale,
     boardColumns: board?.columns ?? [],
     summaryContext,
     flowReport,

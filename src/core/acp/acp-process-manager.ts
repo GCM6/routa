@@ -16,6 +16,7 @@ import {
 import {buildAcpHttpMcpServers, getDefaultRoutaMcpConfig} from "@/core/acp/mcp-config-generator";
 import type { McpServerProfile } from "@/core/mcp/mcp-server-profiles";
 import {OpencodeSdkAdapter, OpencodeSdkDirectAdapter, shouldUseOpencodeAdapter, getOpencodeServerUrl, isOpencodeServerConfigured, isOpencodeDirectApiConfigured} from "@/core/acp/opencode-sdk-adapter";
+import {getOpencodeServeManager} from "@/core/acp/opencode-serve-manager";
 import {ClaudeCodeSdkAdapter, shouldUseClaudeCodeSdkAdapter} from "@/core/acp/claude-code-sdk-adapter";
 import {WorkspaceAgentAdapter, type WorkspaceAgentAdapterOptions} from "@/core/acp/workspace-agent/workspace-agent-adapter";
 import { DockerOpenCodeAdapter } from "@/core/acp/docker/docker-opencode-adapter";
@@ -35,6 +36,25 @@ function logAcpDebug(message: string): void {
     if (ACP_DEBUG) {
         console.info(message);
     }
+}
+
+/**
+ * Detect whether an opencode process startup error indicates that opencode
+ * requires serve-mode (v1.14+), where `opencode acp` no longer runs as a
+ * standalone stdio JSON-RPC server but must connect to a running
+ * `opencode serve` HTTP server.
+ *
+ * These errors are emitted by AcpProcess when the process exits immediately
+ * after being spawned.
+ */
+function isOpencodeStartupFailure(error: unknown): boolean {
+    if (!(error instanceof Error)) return false;
+    const msg = error.message.toLowerCase();
+    return (
+        msg.includes("process exited (code=1)") ||
+        msg.includes("process died during startup") ||
+        msg.includes("opencode process exited")
+    );
 }
 
 interface ManagedProcess {
@@ -259,37 +279,58 @@ export class AcpProcessManager {
             );
             const proc = new AcpProcess(config, onNotification);
 
-            await proc.start();
-            await proc.initialize();
-            const acpSessionId = await proc.newSession(
-                cwd,
-                this.combineAcpMcpServers(mcpSetup?.acpMcpServers, requestedAcpMcpServers),
-            );
-            proc.setSessionContext({
-                sessionId,
-                provider: sessionContext?.provider ?? presetId,
-                role: sessionContext?.role,
-                autoApprovePermissions: sessionContext?.autoApprovePermissions,
-            });
-            if (initialModeId) {
-                try {
-                    await proc.sendRequest("session/set_mode", {
-                        sessionId: acpSessionId,
-                        modeId: initialModeId,
-                    });
-                } catch {
-                    // Some providers do not support set_mode; ignore.
+            // opencode v1.14+ changed `opencode acp` from a stdio JSON-RPC process
+            // to a client that connects to a running `opencode serve` HTTP server.
+            // When there's no server running, the process exits immediately (code=1).
+            // This can happen at any phase: start(), initialize(), or newSession().
+            // We wrap all three in one try/catch so we can fall back to opencode serve + SDK adapter.
+            let proc_started = false;
+            try {
+                await proc.start();
+                proc_started = true;
+                await proc.initialize();
+                const acpSessionId = await proc.newSession(
+                    cwd,
+                    this.combineAcpMcpServers(mcpSetup?.acpMcpServers, requestedAcpMcpServers),
+                );
+                proc.setSessionContext({
+                    sessionId,
+                    provider: sessionContext?.provider ?? presetId,
+                    role: sessionContext?.role,
+                    autoApprovePermissions: sessionContext?.autoApprovePermissions,
+                });
+                if (initialModeId) {
+                    try {
+                        await proc.sendRequest("session/set_mode", {
+                            sessionId: acpSessionId,
+                            modeId: initialModeId,
+                        });
+                    } catch {
+                        // Some providers do not support set_mode; ignore.
+                    }
                 }
+
+                this.processes.set(sessionId, {
+                    process: proc,
+                    acpSessionId,
+                    presetId,
+                    createdAt: new Date(),
+                });
+
+                return acpSessionId;
+            } catch (startError) {
+                // Fall back to auto-starting `opencode serve` and using the SDK adapter
+                // when opencode exits immediately (detected at any startup phase).
+                if (presetId === "opencode" && isOpencodeStartupFailure(startError)) {
+                    logAcpDebug(
+                        `[AcpProcessManager] opencode acp exited (${proc_started ? "during initialize/newSession" : "during start"}) — ` +
+                        `detected opencode v1.14+ serve-mode. Falling back to opencode serve + SDK adapter.`
+                    );
+                    await this.cleanupSessionMcp(sessionId);
+                    return this.createOpencodeServeSession(sessionId, cwd, onNotification);
+                }
+                throw startError;
             }
-
-            this.processes.set(sessionId, {
-                process: proc,
-                acpSessionId,
-                presetId,
-                createdAt: new Date(),
-            });
-
-            return acpSessionId;
         } catch (error) {
             await this.cleanupSessionMcp(sessionId);
             throw error;
@@ -458,6 +499,40 @@ export class AcpProcessManager {
         }
 
         throw new Error("OpenCode SDK not configured. Set OPENCODE_SERVER_URL or OPENCODE_API_KEY.");
+    }
+
+    /**
+     * Create a session by auto-starting a local `opencode serve` process and
+     * connecting to it via OpencodeSdkAdapter.
+     *
+     * This is the fallback path for opencode v1.14+ where `opencode acp` no
+     * longer runs as a standalone stdio JSON-RPC server.
+     */
+    async createOpencodeServeSession(
+        sessionId: string,
+        cwd: string,
+        onNotification: NotificationHandler,
+    ): Promise<string> {
+        logAcpDebug(`[AcpProcessManager] Starting opencode serve for session ${sessionId}`);
+
+        const serveManager = getOpencodeServeManager();
+        const serverUrl = await serveManager.ensureRunning(cwd);
+
+        logAcpDebug(`[AcpProcessManager] opencode serve ready at ${serverUrl}`);
+
+        const adapter = new OpencodeSdkAdapter(serverUrl, onNotification);
+        await adapter.connect();
+        const acpSessionId = await adapter.createSession(`Routa Session ${sessionId}`);
+
+        this.opencodeAdapters.set(sessionId, {
+            adapter,
+            acpSessionId,
+            presetId: "opencode-serve",
+            createdAt: new Date(),
+        });
+
+        logAcpDebug(`[AcpProcessManager] opencode serve session created: ${acpSessionId}`);
+        return acpSessionId;
     }
 
     /**

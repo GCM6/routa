@@ -56,6 +56,7 @@ export interface KanbanSettingsModalProps {
     devSessionSupervision: KanbanDevSessionSupervisionInfo,
     historyMemoryPolicy: KanbanHistoryMemoryPolicyInfo,
     githubTokenUpdate?: { token?: string; clear?: boolean },
+    agentPromptLocale?: string,
   ) => Promise<void>;
 }
 
@@ -93,6 +94,7 @@ export function KanbanSettingsModal({
   const [saving, setSaving] = useState(false);
   const [clearingAll, setClearingAll] = useState(false);
   const [specialistCategory, setSpecialistCategory] = useState<SpecialistCategory>("kanban");
+  const [agentPromptLocale, setAgentPromptLocale] = useState<string>(board.agentPromptLocale ?? "en");
   const [kanbanExportWorkspaceId, setKanbanExportWorkspaceId] = useState<string>(() =>
     loadKanbanExportWorkspaceId(board.workspaceId || "default"),
   );
@@ -124,12 +126,14 @@ export function KanbanSettingsModal({
     historyMemoryPolicy: normalizeKanbanHistoryMemoryPolicy(
       board.historyMemoryPolicy ?? getDefaultKanbanHistoryMemoryPolicy(),
     ),
+    agentPromptLocale: board.agentPromptLocale ?? "en",
     githubTokenConfigured: Boolean(board.githubTokenConfigured),
   }), [
     board.devSessionSupervision,
     board.githubTokenConfigured,
     board.historyMemoryPolicy,
     board.sessionConcurrencyLimit,
+    board.agentPromptLocale,
     initialColumnAutomation,
     initialEditableColumns,
   ]);
@@ -140,6 +144,7 @@ export function KanbanSettingsModal({
     sessionConcurrencyLimit: Math.max(1, Math.floor(sessionConcurrencyLimit)),
     devSessionSupervision: normalizeDevSessionSupervision(devSessionSupervision),
     historyMemoryPolicy: normalizeKanbanHistoryMemoryPolicy(historyMemoryPolicy),
+    agentPromptLocale,
     githubTokenConfigured: removeConfiguredGitHubToken ? false : Boolean(board.githubTokenConfigured || githubTokenInput.trim()),
   }), [
     board.githubTokenConfigured,
@@ -148,6 +153,7 @@ export function KanbanSettingsModal({
     editableColumns,
     githubTokenInput,
     historyMemoryPolicy,
+    agentPromptLocale,
     removeConfiguredGitHubToken,
     sessionConcurrencyLimit,
   ]);
@@ -378,6 +384,7 @@ export function KanbanSettingsModal({
           : githubTokenInput.trim()
             ? { token: githubTokenInput.trim() }
             : undefined,
+        agentPromptLocale,
       );
       if (closeAfterSave) {
         setShowUnsavedChangesPrompt(false);
@@ -737,6 +744,34 @@ export function KanbanSettingsModal({
                         </div>
                         <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
                           {t.kanban.historyMemoryPolicyHint}
+                        </p>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
+                          Agent 提示词语言 / Prompt Language
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          {([
+                            { value: "en", label: "English" },
+                            { value: "zh-CN", label: "中文" },
+                          ] as const).map((option) => (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() => setAgentPromptLocale(option.value)}
+                              aria-pressed={agentPromptLocale === option.value}
+                              className={`rounded-lg border px-4 py-1.5 text-sm font-semibold transition ${
+                                agentPromptLocale === option.value
+                                  ? "border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-400/50 dark:bg-amber-400/10 dark:text-amber-300"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-[#0b1119] dark:text-slate-300 dark:hover:border-slate-600"
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                          设置看板自动化 Agent 使用的提示词语言。中文模式下，Agent 的工作指令将以中文发送。
                         </p>
                       </div>
                     </div>

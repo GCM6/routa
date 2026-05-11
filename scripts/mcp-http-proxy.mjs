@@ -25,6 +25,7 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
+import { URL } from "node:url";
 
 const endpoint = process.argv[2];
 if (!endpoint) {
@@ -76,7 +77,7 @@ proxy.setRequestHandler(GetPromptRequestSchema, async (request) => {
 });
 
 let upstreamTransport;
-let stdioTransport;
+const stdioTransport = new StdioServerTransport();
 let shuttingDown = false;
 
 async function shutdown(reason) {
@@ -111,7 +112,6 @@ try {
   process.exit(1);
 }
 
-stdioTransport = new StdioServerTransport();
 upstreamClient.onerror = (err) => {
   console.error(`[mcp-proxy] Upstream client error: ${formatError(err)}`);
 };

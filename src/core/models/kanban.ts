@@ -137,6 +137,8 @@ export interface KanbanBoard {
   name: string;
   isDefault: boolean;
   githubToken?: string;
+  /** Language used for agent automation prompt generation ('en' | 'zh-CN'). Defaults to 'en'. */
+  agentPromptLocale?: string;
   columns: KanbanColumn[];
   createdAt: Date;
   updatedAt: Date;

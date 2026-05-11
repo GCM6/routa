@@ -34,6 +34,7 @@ interface PatchBoardBody {
   historyMemoryPolicy?: Partial<KanbanHistoryMemoryPolicy>;
   sessionConcurrencyLimit?: number;
   devSessionSupervision?: Partial<KanbanDevSessionSupervision>;
+  agentPromptLocale?: string;
 }
 
 function sanitizeBoard(
@@ -114,6 +115,7 @@ export async function PATCH(
         : existing.githubToken,
     columns: body.columns ?? existing.columns,
     isDefault: body.isDefault ?? existing.isDefault,
+    agentPromptLocale: body.agentPromptLocale !== undefined ? body.agentPromptLocale : existing.agentPromptLocale,
     updatedAt: new Date(),
   };
 

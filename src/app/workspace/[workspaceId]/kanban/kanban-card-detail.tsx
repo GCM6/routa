@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2, X } from "lucide-react";
+import { Maximize2, Minimize2, X, AlertCircle } from "lucide-react";
 import type { AcpProviderInfo } from "@/client/acp-client";
 import type { CodebaseData } from "@/client/hooks/use-workspaces";
 import { Select } from "@/client/components/select";
@@ -184,6 +184,14 @@ function getPromptFailureMessage(task: TaskInfo, sessionInfo: SessionInfo | null
   if (sessionInfo?.acpStatus === "error" && sessionInfo.acpError) {
     return sessionInfo.acpError;
   }
+  // 如果当前最新的 laneSession 处于 running 状态，说明任务正在执行中，
+  // 不显示上一次运行留下的历史错误，避免"已重新运行但仍显示旧错误"的情况
+  const latestLaneSession = task.laneSessions && task.laneSessions.length > 0
+    ? task.laneSessions[task.laneSessions.length - 1]
+    : undefined;
+  if (latestLaneSession?.status === "running") {
+    return null;
+  }
   return task.lastSyncError ?? null;
 }
 
@@ -320,9 +328,13 @@ export function KanbanCardDetail({
     key: string;
     tab: KanbanDetailTabId;
   } | null>(null);
+
+  const failureMessage = getPromptFailureMessage(task, sessionInfo);
+
   const activeTab = tabSelection?.key === tabStateKey
     ? tabSelection.tab
-    : persistedKanbanDetailTabs.get(tabStateKey) ?? "overview";
+    : (failureMessage ? "execution" : (persistedKanbanDetailTabs.get(tabStateKey) ?? "overview"));
+
   const tabListId = `kanban-detail-tabs-${task.id}`;
   const storyReadinessValue = task.storyReadiness
     ? (task.storyReadiness.ready ? t.kanbanDetail.readyForDev : t.kanbanDetail.blockedForDev)
@@ -493,6 +505,29 @@ export function KanbanCardDetail({
               </span>
             ))}
           </div>
+          {failureMessage && (
+            <div className={`mt-3 flex items-start gap-2 rounded-lg border border-rose-200/80 bg-rose-50/70 p-3 text-sm text-rose-800 dark:border-rose-900/40 dark:bg-rose-900/10 dark:text-rose-300`}>
+              <div className="mt-0.5 shrink-0 rounded-full bg-rose-100 p-1 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400">
+                <AlertCircle className="h-3.5 w-3.5" />
+              </div>
+              <div className="flex-1">
+                <div className="font-semibold">{t.kanban.failed ?? "Run Failed"}</div>
+                <div className="mt-0.5 text-xs text-rose-700/90 dark:text-rose-300/90 break-words line-clamp-3" title={failureMessage}>{failureMessage}</div>
+              </div>
+              {activeTab !== "execution" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    persistedKanbanDetailTabs.set(tabStateKey, "execution");
+                    setTabSelection({ key: tabStateKey, tab: "execution" });
+                  }}
+                  className="ml-auto shrink-0 rounded border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800/50 dark:bg-rose-900/20 dark:text-rose-300 dark:hover:bg-rose-900/40 transition-colors"
+                >
+                  {t.kanbanDetail.execution ?? "Execution"}
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         <div className="border-b border-slate-200/80 dark:border-[#232736]">
@@ -506,6 +541,7 @@ export function KanbanCardDetail({
               const active = tab.id === activeTab;
               const tabId = `kanban-detail-tab-${task.id}-${tab.id}`;
               const panelId = `kanban-detail-panel-${task.id}-${tab.id}`;
+              const hasError = tab.id === "execution" && failureMessage;
               return (
                 <button
                   key={tab.id}
@@ -519,14 +555,15 @@ export function KanbanCardDetail({
                   aria-selected={active}
                   aria-controls={panelId}
                   tabIndex={active ? 0 : -1}
-                  className={`shrink-0 border-b-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
+                  className={`shrink-0 flex items-center gap-1.5 border-b-2 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors ${
                     active
-                      ? "border-b-amber-600 text-slate-900 dark:border-b-amber-400 dark:text-slate-100"
-                      : "border-b-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                      ? (hasError ? "border-b-rose-500 text-rose-600 dark:border-b-rose-400 dark:text-rose-400" : "border-b-amber-600 text-slate-900 dark:border-b-amber-400 dark:text-slate-100")
+                      : (hasError ? "border-b-transparent text-rose-500 hover:text-rose-600 dark:text-rose-400 dark:hover:text-rose-300" : "border-b-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200")
                   }`}
                   aria-pressed={active}
                   data-testid={`kanban-detail-tab-${tab.id}`}
                 >
+                  {hasError && <AlertCircle className="h-3.5 w-3.5" />}
                   {tab.label}
                 </button>
               );
@@ -968,8 +1005,8 @@ function ExecutionSection({
       : "the current lane default";
   const laneName = lane?.name ?? task.columnId ?? "backlog";
   const laneSteps = lane?.automation ? getKanbanAutomationSteps(lane.automation) : [];
-  const cardSpecialist = getSpecialistName(task.assignedSpecialistId, task.assignedSpecialistName, specialists);
   const failureMessage = getPromptFailureMessage(task, sessionInfo);
+  const cardSpecialist = getSpecialistName(task.assignedSpecialistId, task.assignedSpecialistName, specialists);
   const activeRunSessionId = task.triggerSessionId
     ?? (task.laneSessions && task.laneSessions.length > 0 ? task.laneSessions[task.laneSessions.length - 1]?.sessionId : undefined);
   const activeLaneSession = activeRunSessionId

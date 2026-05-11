@@ -337,6 +337,8 @@ export interface KanbanBoardInfo {
   historyMemoryPolicy?: KanbanHistoryMemoryPolicy;
   sessionConcurrencyLimit?: number;
   devSessionSupervision?: KanbanDevSessionSupervisionInfo;
+  /** Language used for agent automation prompt generation ('en' | 'zh-CN'). Defaults to 'en'. */
+  agentPromptLocale?: string;
   queue?: KanbanBoardQueueInfo;
   columns: KanbanColumnInfo[];
   createdAt: string;

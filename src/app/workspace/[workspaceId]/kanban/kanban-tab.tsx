@@ -23,6 +23,7 @@ import { scheduleKanbanRefreshBurst } from "./kanban-agent-input";
 import { type KanbanSpecialistLanguage } from "./kanban-specialist-language";
 import { buildKanbanMoveBlockedRemediationPrompt, buildKanbanTaskAgentPrompt, getKanbanTaskAgentCopy } from "./i18n/kanban-task-agent";
 import { createKanbanSpecialistResolver } from "./kanban-card-session-utils";
+import { ChatPanel } from "@/client/components/chat-panel";
 import { useTranslation } from "@/i18n";
 import { normalizeKanbanAutomation } from "@/core/models/kanban";
 import type { RepoSelection } from "@/client/components/repo-picker";
@@ -205,6 +206,7 @@ export function KanbanTab({
   const [localTasks, setLocalTasks] = useState<TaskInfo[]>(tasks);
   const autoPatchedTasksRef = useRef(new Set<string>());
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [modalAgentSessionId, setModalAgentSessionId] = useState<string | null>(null);
   const [showGitHubImportModal, setShowGitHubImportModal] = useState(false);
   const [githubAccessAvailable, setGitHubAccessAvailable] = useState(false);
   const [githubAccessSource, setGitHubAccessSource] = useState<"board" | "env" | "gh" | "none">("none");
@@ -1954,6 +1956,7 @@ export function KanbanTab({
       devSessionSupervision: KanbanDevSessionSupervisionInfo,
       historyMemoryPolicy: KanbanHistoryMemoryPolicyInfo,
       githubTokenUpdate?: { token?: string; clear?: boolean },
+      agentPromptLocale?: string,
     ) => {
       const updatedColumns = newColumns.map((col) => ({
         ...col,
@@ -1970,6 +1973,7 @@ export function KanbanTab({
           sessionConcurrencyLimit,
           devSessionSupervision,
           historyMemoryPolicy,
+          ...(agentPromptLocale ? { agentPromptLocale } : {}),
           ...(githubTokenUpdate?.token ? { githubToken: githubTokenUpdate.token } : {}),
           ...(githubTokenUpdate?.clear ? { clearGitHubToken: true } : {}),
         }),
@@ -2040,6 +2044,7 @@ export function KanbanTab({
     setFileChangesOpen,
     gitLogOpen,
     setGitLogOpen,
+    onDoubleClickBacklog: () => setShowCreateModal(true),
   } : undefined;
 
   const taskDetailOverlayProps = board ? {
@@ -2079,13 +2084,107 @@ export function KanbanTab({
     showCreateModal,
     draft,
     setDraft,
-    onClose: () => setShowCreateModal(false),
+    onClose: () => {
+      setShowCreateModal(false);
+      setModalAgentSessionId(null);
+    },
     onCreate: () => {
       void createTaskCard();
     },
     githubAvailable,
     codebases,
     allCodebaseIds,
+    onQuickCreateWithAgent: () => {
+      if (!acp) return;
+      void acp.createSession(
+        defaultCodebase?.repoPath,
+        boardAutoProviderId,
+        undefined,
+        "DEVELOPER",
+        workspaceId,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        "full",
+        [],
+        undefined,
+        undefined,
+        true,
+      ).then((res) => {
+        if (res?.sessionId) {
+          setModalAgentSessionId(res.sessionId);
+        }
+      });
+    },
+    onGenerateTestCases: async (objective: string, onChunk: (text: string) => void) => {
+      if (!acp) return;
+      
+      let sid = modalAgentSessionId;
+      if (!sid) {
+        const result = await acp.createSession(
+          defaultCodebase?.repoPath,
+          boardAutoProviderId,
+          undefined,
+          "DEVELOPER",
+          workspaceId,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          "full",
+          [],
+          undefined,
+          undefined,
+          true,
+        );
+        if (result?.sessionId) {
+          sid = result.sessionId;
+          setModalAgentSessionId(sid);
+        }
+      }
+      
+      if (!sid) return;
+
+      const removeListener = acp.onUpdate((notification) => {
+        if (notification.sessionId === sid) {
+          const update = notification.update as Record<string, any>;
+          if (update?.sessionUpdate === "agent_message_chunk" && update.content?.text) {
+             onChunk(update.content.text);
+          }
+        }
+      });
+
+      try {
+        await acp.promptSession(
+          sid,
+          "请根据以下需求描述生成测试用例。如果描述明确使用了测试用例相关的 skill，请使用。否则请直接输出测试用例列表，每行一个，不要使用markdown格式或输出多余的解释。\n\n需求描述：\n" + objective
+        );
+      } finally {
+        removeListener();
+      }
+    },
+    agentPanelContent: acp && kanbanRepoSelection && modalAgentSessionId ? (
+      <ChatPanel
+        acp={acp}
+        activeSessionId={modalAgentSessionId}
+        onEnsureSession={ensureKanbanAgentSession}
+        onSelectSession={async (sessionId) => {
+          acp.selectSession(sessionId);
+        }}
+        repoSelection={kanbanRepoSelection}
+        onRepoChange={() => {}}
+        codebases={codebases}
+        activeWorkspaceId={workspaceId}
+        agentRole="DEVELOPER"
+      />
+    ) : null,
   };
 
   const githubImportModalProps = {

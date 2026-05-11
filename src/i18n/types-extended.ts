@@ -1228,6 +1228,7 @@ export interface ExtendedTranslationDictionarySections extends TailTranslationDi
 
   // Kanban create modal
   kanbanCreate: {
+    createBacklogTask: string;
     manualTask: string;
     taskTitle: string;
     description: string;

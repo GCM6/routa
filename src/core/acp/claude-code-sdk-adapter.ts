@@ -27,6 +27,7 @@ import { isServerlessEnvironment } from "@/core/acp/api-based-providers";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { McpServerConfig, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { join } from "path";
+import { existsSync } from "fs";
 import type { LifecycleNotifier } from "@/core/acp/lifecycle-notifier";
 
 interface PendingUserInputRequest {
@@ -392,7 +393,7 @@ export class ClaudeCodeSdkAdapter {
         abortController: this.abortController,
         permissionMode: "bypassPermissions",
         allowDangerouslySkipPermissions: true,
-        pathToClaudeCodeExecutable: cliPath,
+        ...(existsSync(cliPath) ? { pathToClaudeCodeExecutable: cliPath } : {}),
         // Only load user/project settings when Skill is explicitly enabled.
         settingSources: shouldLoadSettings ? ["user", "project"] : [],
         // Restrict built-in/native tools at the SDK level. MCP tools remain available
@@ -628,7 +629,7 @@ export class ClaudeCodeSdkAdapter {
         // bundling on Vercel because cli.js is not a statically-imported module
         // and gets stripped from the bundle output unless we force-include it
         // via outputFileTracingIncludes in next.config.ts).
-        pathToClaudeCodeExecutable: cliPath,
+        ...(existsSync(cliPath) ? { pathToClaudeCodeExecutable: cliPath } : {}),
         // Only load user/project settings when Skill is explicitly enabled.
         settingSources: shouldLoadSettings ? ["user", "project"] : [],
         // Restrict built-in/native tools at the SDK level. MCP tools remain available

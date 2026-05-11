@@ -125,11 +125,11 @@ export function buildKanbanSessionRestorePrompt(
 
   const taskContext = task
     ? [
-        `- Card: ${task.title}`,
-        task.objective ? `- Objective: ${task.objective}` : null,
-        task.columnId ? `- Column: ${task.columnId}` : null,
-        task.status ? `- Status: ${task.status}` : null,
-      ].filter(Boolean).join("\n")
+      `- Card: ${task.title}`,
+      task.objective ? `- Objective: ${task.objective}` : null,
+      task.columnId ? `- Column: ${task.columnId}` : null,
+      task.status ? `- Status: ${task.status}` : null,
+    ].filter(Boolean).join("\n")
     : "- Card: unknown";
 
   return [
@@ -276,11 +276,13 @@ function KanbanDropColumn({
   columnId,
   hasActiveDrag,
   widthClass,
+  onDoubleClick,
 }: {
   children: ReactNode;
   columnId: string;
   hasActiveDrag: boolean;
   widthClass: string;
+  onDoubleClick?: () => void;
 }) {
   const { isOver, setNodeRef } = useDroppable({
     id: `column:${columnId}`,
@@ -296,6 +298,7 @@ function KanbanDropColumn({
           : "border-slate-200/70 dark:border-[#1c1f2e]"
         }`}
       data-testid="kanban-column"
+      onDoubleClick={onDoubleClick}
     >
       {children}
     </div>
@@ -347,6 +350,7 @@ export function KanbanBoardSurface({
   setFileChangesOpen,
   gitLogOpen,
   setGitLogOpen,
+  onDoubleClickBacklog,
 }: {
   moveError: string | null;
   onDismissMoveError: () => void;
@@ -397,6 +401,7 @@ export function KanbanBoardSurface({
   setFileChangesOpen?: Dispatch<SetStateAction<boolean>>;
   gitLogOpen?: boolean;
   setGitLogOpen?: Dispatch<SetStateAction<boolean>>;
+  onDoubleClickBacklog?: () => void;
 }) {
   const { t } = useTranslation();
   const [localFileChangesOpen, setLocalFileChangesOpen] = useState(false);
@@ -509,7 +514,7 @@ export function KanbanBoardSurface({
               }}
               onDragCancel={handleDragCancel}
             >
-              <div className="flex min-h-full min-w-max items-start gap-3 pr-4">
+              <div className="p-4 flex min-h-full min-w-max items-start gap-3 pr-4">
                 {board.columns
                   .slice()
                   .sort((left, right) => left.position - right.position)
@@ -525,6 +530,7 @@ export function KanbanBoardSurface({
                         columnId={column.id}
                         hasActiveDrag={activeDragTaskId !== null}
                         widthClass={widthClass}
+                        onDoubleClick={column.id === "backlog" ? onDoubleClickBacklog : undefined}
                       >
                         <div className="mb-3 space-y-1.5">
                           <div className="flex items-baseline justify-between gap-3">
@@ -596,8 +602,8 @@ export function KanbanBoardSurface({
                       worktreeCache={worktreeCache}
                       autoProviderId={resolveKanbanBoardAutoProviderId(board, boardAutoProviderId)}
                       queuePosition={queuedPositions[activeDragTask.id]}
-                      onOpenDetail={() => {}}
-                      onDelete={() => {}}
+                      onOpenDetail={() => { }}
+                      onDelete={() => { }}
                       onPatchTask={patchTask}
                       onRetryTrigger={retryTaskTrigger}
                       onRefresh={onRefresh}
@@ -651,7 +657,7 @@ export function KanbanBoardSurface({
                   openAgentPanel(sessionId);
                 }}
                 repoSelection={kanbanRepoSelection}
-                onRepoChange={() => {}}
+                onRepoChange={() => { }}
                 codebases={codebases}
                 activeWorkspaceId={workspaceId}
                 agentRole="DEVELOPER"
@@ -673,6 +679,8 @@ export function KanbanCreateTaskModal({
   githubAvailable,
   codebases,
   allCodebaseIds,
+  onQuickCreateWithAgent,
+  agentPanelContent,
 }: {
   showCreateModal: boolean;
   draft: TaskDraft;
@@ -682,6 +690,8 @@ export function KanbanCreateTaskModal({
   githubAvailable: boolean;
   codebases: CodebaseData[];
   allCodebaseIds: string[];
+  onQuickCreateWithAgent?: () => void;
+  agentPanelContent?: React.ReactNode;
 }) {
   if (!showCreateModal) return null;
 
@@ -694,6 +704,8 @@ export function KanbanCreateTaskModal({
       githubAvailable={githubAvailable}
       codebases={codebases}
       allCodebaseIds={allCodebaseIds}
+      onQuickCreateWithAgent={onQuickCreateWithAgent}
+      agentPanelContent={agentPanelContent}
     />
   );
 }
@@ -745,7 +757,7 @@ function A2ASessionPane({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto bg-gradient-to-br from-white via-sky-50/40 to-amber-50/30 p-5 dark:from-[#12141c] dark:via-[#101824] dark:to-[#17131c]">
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(20rem,0.9fr)]">
-      <section className="border border-slate-200/80 p-5 dark:border-[#232736]">
+          <section className="border border-slate-200/80 p-5 dark:border-[#232736]">
             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-600 dark:text-sky-300">A2A Run</div>
             <div className="mt-2 text-xl font-semibold text-slate-950 dark:text-slate-50">
               {laneSession?.externalTaskId ?? laneSession?.contextId ?? currentSessionId ?? "A2A task"}
@@ -931,14 +943,17 @@ export function KanbanTaskDetailOverlay({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex bg-black/50 animate-in fade-in duration-150 ${
-        isTaskDetailFullscreen ? "items-stretch justify-stretch px-0 py-0" : "items-center justify-center px-4 py-6"
-      }`}
+      className={`fixed inset-0 z-50 flex bg-black/50 animate-in fade-in duration-150 ${isTaskDetailFullscreen ? "items-stretch justify-stretch px-0 py-0" : "items-center justify-center px-4 py-6"
+        }`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          closeTaskDetail();
+        }
+      }}
     >
       <div
-        className={`relative w-full overflow-hidden border border-slate-200 bg-white shadow-sm dark:border-[#1c1f2e] dark:bg-[#12141c] animate-in zoom-in-95 duration-150 ${
-          isTaskDetailFullscreen ? "h-screen max-w-none border-0" : "h-[88vh] max-w-7xl"
-        }`}
+        className={`relative w-full overflow-hidden border border-slate-200 bg-white shadow-sm dark:border-[#1c1f2e] dark:bg-[#12141c] animate-in zoom-in-95 duration-150 ${isTaskDetailFullscreen ? "h-screen max-w-none border-0" : "h-[88vh] max-w-7xl"
+          }`}
       >
         <div ref={detailSplitContainerRef} className="flex h-full">
           {activeTaskId && (() => {
@@ -1065,10 +1080,10 @@ export function KanbanTaskDetailOverlay({
               : null;
             const repoSelection = primaryCodebase
               ? {
-                  path: activeSessionInfo?.cwd ?? activeWorktree?.worktreePath ?? primaryCodebase.repoPath,
-                  branch: activeSessionInfo?.branch ?? activeWorktree?.branch ?? primaryCodebase.branch ?? "",
-                  name: primaryCodebase.label ?? primaryCodebase.repoPath.split("/").pop() ?? "",
-                }
+                path: activeSessionInfo?.cwd ?? activeWorktree?.worktreePath ?? primaryCodebase.repoPath,
+                branch: activeSessionInfo?.branch ?? activeWorktree?.branch ?? primaryCodebase.branch ?? "",
+                name: primaryCodebase.label ?? primaryCodebase.repoPath.split("/").pop() ?? "",
+              }
               : null;
             const taskAgentRole = activeSessionInfo?.role
               ?? selectedLaneSession?.role
@@ -1133,7 +1148,7 @@ export function KanbanTaskDetailOverlay({
                         acp.selectSession(sessionId);
                       }}
                       repoSelection={repoSelection}
-                      onRepoChange={() => {}}
+                      onRepoChange={() => { }}
                       codebases={codebases}
                       activeWorkspaceId={workspaceId}
                       agentRole={taskAgentRole}
